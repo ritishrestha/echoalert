@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:echoalert/components/custom_appbar.dart';
 import 'package:echoalert/components/navbar_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 class AftersosScreen extends StatefulWidget {
   const AftersosScreen({super.key});
@@ -12,170 +12,171 @@ class AftersosScreen extends StatefulWidget {
   State<AftersosScreen> createState() => _AftersosScreenState();
 }
 
-void _sendAlert(String type) async {
-  final user = FirebaseAuth.instance.currentUser;
-  final userInfo = await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user!.uid)
-      .get();
-
-  final name = userInfo['name'];
-  final houseNo = userInfo['houseNo'];
-  final houseName = userInfo['houseName'];
-
-  await FirebaseFirestore.instance.collection('alerts').add({
-    'senderId': user.uid,
-    'type': type,
-    'name': name,
-    'houseNo': houseNo,
-    'houseName': houseName,
-  });
-}
-
 class _AftersosScreenState extends State<AftersosScreen> {
+  bool _isLoading = false;
+
+  Future<Position?> _determinePosition() async {
+    bool serviceEnabled;
+    LocationPermission permission;
+
+    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      return null;
+    }
+
+    permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        return null;
+      }
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      return null;
+    }
+
+    return await Geolocator.getCurrentPosition();
+  }
+
+  void _sendAlert(String type) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception("User not logged in");
+
+      final userInfo = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      if (!userInfo.exists) throw Exception("User info NOT found");
+
+      final name = userInfo['name'];
+      final houseNo = userInfo['houseNo'];
+      final houseName = userInfo['houseName'];
+
+      // Get current location
+      Position? position = await _determinePosition();
+
+      await FirebaseFirestore.instance.collection('alerts').add({
+        'senderId': user.uid,
+        'type': type,
+        'name': name,
+        'houseNo': houseNo,
+        'houseName': houseName,
+        'latitude': position?.latitude,
+        'longitude': position?.longitude,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Alert sent successfully!"),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Failed to send alert: $e"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: CustomAppbar(),
-      backgroundColor: Colors.white,
-      body: Padding(
-        padding: EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const Text(
-              "What Happened",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Colors.brown,
-              ),
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: const CustomAppbar(),
+          backgroundColor: Colors.white,
+          body: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const Text(
+                  "What Happened",
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.brown,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Expanded(
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 25,
+                    mainAxisSpacing: 25,
+                    children: [
+                      _buildEmergencyItem("Fire Emergency", Icons.local_fire_department),
+                      _buildEmergencyItem("Medical Emergency", Icons.health_and_safety),
+                      _buildEmergencyItem("Theft", Icons.local_police),
+                      _buildEmergencyItem("Others", Icons.add_circle_outline),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: GridView.count(
-                crossAxisCount: 2,
-                crossAxisSpacing: 25,
-                mainAxisSpacing: 25,
-                children: [
-                  GestureDetector(
-                    onTap: () => _sendAlert("Fire Emergency"),
-                    child: Container(
-                      padding: EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Color(0xFF830B2F)),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.local_fire_department,
-                            size: 46,
-                            color: Color(0xFF830B2F),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            "Fire Emergency",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _sendAlert("Medical Emergency"),
-                    child: Container(
-                      padding: EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Color(0xFF830B2F)),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.health_and_safety,
-                            size: 46,
-                            color: Color(0xFF830B2F),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            "Medical Emergency",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _sendAlert("Theft"),
-                    child: Container(
-                      padding: EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.red.shade300),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.local_police,
-                            size: 46,
-                            color: Color(0xFF830B2F),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            "Theft",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _sendAlert("Others"),
-                    child: Container(
-                      padding: EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Color(0xFF830B2F)),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_circle_outline,
-                            size: 46,
-                            color: Color(0xFF830B2F),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            "Others",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+          ),
+          bottomNavigationBar: const NavBarScreen(currentIndex: 0),
+        ),
+        if (_isLoading)
+          Container(
+            color: Colors.black.withValues(alpha: 0.5),
+            child: const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEmergencyItem(String title, IconData icon) {
+    return GestureDetector(
+      onTap: () => _sendAlert(title),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFF830B2F)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 46,
+              color: const Color(0xFF830B2F),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: NavBarScreen(currentIndex: 0),
     );
   }
 }

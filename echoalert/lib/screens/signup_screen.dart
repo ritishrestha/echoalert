@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:echoalert/services/fcm_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -67,12 +68,12 @@ class _SignupScreenState extends State<SignupScreen> {
           .set({
             'name': name,
             'email': email,
-            'password': password,
-            'confirmPassword': confirmPassword,
-            'phone Number': number,
+            'phoneNumber': number,
             'houseNo': houseNo,
             'houseName': houseName,
+            'createdAt': FieldValue.serverTimestamp(),
           });
+      await FCMService.saveTokenForUser();
       Navigator.pushReplacementNamed(context, '/home');
     } on FirebaseAuthException catch (e) {
       _showSnackBar(e.message ?? "Failed Signup");

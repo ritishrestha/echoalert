@@ -20,14 +20,31 @@ class _HomeScreenState extends State<HomeScreen> {
     zoom: 11.5,
   );
 
+  final DateTime _appStartTime = DateTime.now();
+  GoogleMapController? _mapController;
+  Set<Marker> _markers = {};
+  
   @override
   void initState() {
     super.initState();
 
-    FirebaseFirestore.instance.collection('alerts').limit(1).snapshots().listen(
+    FirebaseFirestore.instance
+        .collection('alerts')
+        .where('timestamp', isGreaterThan: Timestamp.fromDate(_appStartTime))
+        .orderBy('timestamp', descending: true)
+        .limit(1)
+        .snapshots()
+        .listen(
       (snapshot) {
         if (snapshot.docs.isNotEmpty) {
           final alert = snapshot.docs.first;
+          final double? lat = alert.data().containsKey('latitude') ? alert['latitude'] : null;
+          final double? lng = alert.data().containsKey('longitude') ? alert['longitude'] : null;
+
+          if (lat != null && lng != null) {
+            _updateMapPosition(lat, lng, alert['name']);
+          }
+
           _showPopupAlert(
             alert['name'],
             alert['houseNo'],
@@ -39,6 +56,20 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _updateMapPosition(double lat, double lng, String senderName) {
+    final pos = LatLng(lat, lng);
+    setState(() {
+      _markers = {
+        Marker(
+          markerId: MarkerId('alert_location'),
+          position: pos,
+          infoWindow: InfoWindow(title: 'SOS: $senderName'),
+        ),
+      };
+    });
+    _mapController?.animateCamera(CameraUpdate.newLatLngZoom(pos, 15));
+  }
+
   void _showPopupAlert(
     String name,
     String houseNo,
@@ -48,10 +79,10 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        icon: Icon(Icons.emergency, size: 45),
-        title: const Text('"Emergency Alert'),
+        icon: Icon(Icons.emergency, size: 45, color: Colors.red),
+        title: const Text('Emergency Alert'),
         content: Text(
-          "From: $name \n House No: $houseNo \n House Name: $houseName \n\n $type",
+          "From: $name \n House No: $houseNo \n House Name: $houseName \n\n Category: $type",
           style: TextStyle(fontSize: 18),
         ),
         actions: [
@@ -132,42 +163,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                       ),
-                      Row(
-                        children: [
-                          const SizedBox(height: 10),
-                          Icon(Icons.report_problem, size: 16),
-                          SizedBox(width: 10),
-                          const Text("Earthquake update"),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const SizedBox(height: 10),
-                          Icon(Icons.push_pin, size: 16),
-                          SizedBox(width: 10),
-                          const Text("Location"),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const SizedBox(height: 10),
-                          Icon(Icons.access_time_filled, size: 16),
-                          SizedBox(width: 10),
-                          const Text("Time"),
-                        ],
-                      ),
                       const SizedBox(height: 20),
                       Container(
-                        height: 150,
+                        height: 200,
                         width: double.infinity,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.grey),
                         ),
                         child: GoogleMap(
-                          myLocationButtonEnabled: false,
-                          zoomControlsEnabled: false,
+                          myLocationButtonEnabled: true,
+                          zoomControlsEnabled: true,
                           initialCameraPosition: initialCameraPosition,
+                          markers: _markers,
+                          onMapCreated: (controller) {
+                            _mapController = controller;
+                          },
                         ),
                       ),
                     ],
