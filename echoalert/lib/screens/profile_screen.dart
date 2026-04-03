@@ -37,7 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final data = doc.data();
         setState(() {
           userName = data?['name'];
-          userPhone = data?['number'];
+          userPhone = data?['phoneNumber'];
           userEmail = data?['email'];
         });
       }
@@ -114,7 +114,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 30),
           Center(
             child: ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                await FirebaseAuth.instance.signOut();
                 Navigator.pushNamedAndRemoveUntil(
                   context,
                   '/login',
