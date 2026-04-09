@@ -140,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: NavBarScreen(currentIndex: 4),
+      bottomNavigationBar: NavBarScreen(currentIndex: 3),
     );
   }
 

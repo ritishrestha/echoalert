@@ -70,7 +70,7 @@ class _ContactScreenState extends State<ContactScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: const NavBarScreen(currentIndex: 3),
+      bottomNavigationBar: const NavBarScreen(currentIndex: 2),
     );
   }
 

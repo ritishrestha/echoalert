@@ -10,10 +10,10 @@ class NavBarScreen extends StatelessWidget {
       items: const [
         BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
         BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.report_problem),
-          label: 'Report',
-        ),
+        // BottomNavigationBarItem(
+        //   icon: Icon(Icons.report_problem),
+        //   label: 'Report',
+        // ),
         BottomNavigationBarItem(icon: Icon(Icons.contacts), label: 'Contact'),
         BottomNavigationBarItem(
           icon: Icon(Icons.account_circle),
@@ -35,13 +35,13 @@ class NavBarScreen extends StatelessWidget {
           case 1:
             Navigator.pushReplacementNamed(context, '/history');
             break;
+          // case 2:
+          //   Navigator.pushReplacementNamed(context, '/report');
+          //   break;
           case 2:
-            Navigator.pushReplacementNamed(context, '/report');
-            break;
-          case 3:
             Navigator.pushReplacementNamed(context, '/contact');
             break;
-          case 4:
+          case 3:
             Navigator.pushReplacementNamed(context, '/profile');
             break;
         }

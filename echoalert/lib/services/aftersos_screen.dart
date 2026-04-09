@@ -11,72 +11,55 @@ class AftersosScreen extends StatefulWidget {
   @override
   State<AftersosScreen> createState() => _AftersosScreenState();
 }
-
 class _AftersosScreenState extends State<AftersosScreen> {
   bool _isLoading = false;
-
   Future<Position?> _determinePosition() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      return null;
-    }
-
-    permission = await Geolocator.checkPermission();
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return null;
+    LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        return null;
-      }
+      if (permission == LocationPermission.denied) return null;
     }
-
-    if (permission == LocationPermission.deniedForever) {
-      return null;
-    }
-
+    if (permission == LocationPermission.deniedForever) return null;
     return await Geolocator.getCurrentPosition();
   }
 
+
+  //Algorithm started
+
+
   void _sendAlert(String type) async {
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
 
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) throw Exception("User not logged in");
+      if (user == null) throw Exception("Authentication session required.");
 
-      final userInfo = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
+      final results = await Future.wait([
+        FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
+        _determinePosition(),
+      ]);
 
-      if (!userInfo.exists) throw Exception("User info NOT found");
+      final DocumentSnapshot userInfo = results[0] as DocumentSnapshot;
+      final Position? position = results[1] as Position?;
 
-      final name = userInfo['name'];
-      final houseNo = userInfo['houseNo'];
-      final houseName = userInfo['houseName'];
-
-      // Get current location
-      Position? position = await _determinePosition();
+      if (!userInfo.exists) throw Exception("User profile metadata not found.");
 
       await FirebaseFirestore.instance.collection('alerts').add({
         'senderId': user.uid,
-        'type': type,
-        'name': name,
-        'houseNo': houseNo,
-        'houseName': houseName,
-        'latitude': position?.latitude,
+        'type': type,                     
+        'name': userInfo['name'],        
+        'houseNo': userInfo['houseNo'],    
+        'houseName': userInfo['houseName'],  
+        'latitude': position?.latitude,  
         'longitude': position?.longitude,
-        'timestamp': FieldValue.serverTimestamp(),
+        'timestamp': FieldValue.serverTimestamp(), 
       });
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Alert sent successfully!"),
+            content: Text("Emergency Dispatch Successful!"),
             backgroundColor: Colors.green,
           ),
         );
@@ -85,19 +68,21 @@ class _AftersosScreenState extends State<AftersosScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Failed to send alert: $e"),
+            content: Text("Dispatch Failed: ${e.toString()}"),
             backgroundColor: Colors.red,
           ),
         );
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     }
   }
+
+
+  //Algorithm ended
+
 
   @override
   Widget build(BuildContext context) {
@@ -111,11 +96,11 @@ class _AftersosScreenState extends State<AftersosScreen> {
             child: Column(
               children: [
                 const Text(
-                  "What Happened",
+                  "Select Emergency Type",
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: Colors.brown,
+                    color: Color(0xFF830B2F),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -137,9 +122,10 @@ class _AftersosScreenState extends State<AftersosScreen> {
           ),
           bottomNavigationBar: const NavBarScreen(currentIndex: 0),
         ),
+        
         if (_isLoading)
           Container(
-            color: Colors.black.withValues(alpha: 0.5),
+            color: Colors.black54,
             child: const Center(
               child: CircularProgressIndicator(color: Colors.white),
             ),
@@ -150,12 +136,13 @@ class _AftersosScreenState extends State<AftersosScreen> {
 
   Widget _buildEmergencyItem(String title, IconData icon) {
     return GestureDetector(
-      onTap: () => _sendAlert(title),
+      onTap: () => _sendAlert(title), // Triggers the Dispatch Algorithm
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFF830B2F)),
           borderRadius: BorderRadius.circular(12),
+          color: Colors.white,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
